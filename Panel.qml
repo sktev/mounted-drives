@@ -376,10 +376,8 @@ Panel {
           delegate: BorderSurface {
             id: diskCard
             required property var modelData
-            Layout.fillWidth: true
-            color: Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.055)
-            borderSpec: Border.flat(Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.08), 1)
-            radius: Style.cornerRadius
+            width: contentColumn.width
+            color: "transparent"
             padding: Style.space(10)
 
             // Drives with a single partition collapse to one row; only
@@ -509,7 +507,6 @@ Panel {
                 fontSize: Style.font.caption
                 horizontalPadding: Style.spacing.controlPaddingX
                 verticalPadding: Style.spacing.controlPaddingY
-                active: true
                 onClicked: compactRow.child.mountpoints.length > 0
                   ? root.unmountDevice(compactRow.child)
                   : root.mountDevice(compactRow.child)
@@ -554,7 +551,7 @@ Panel {
               id: diskColumn
               anchors.fill: parent
               visible: !diskCard.compact
-              spacing: Style.space(8)
+              spacing: Style.space(2)
 
               RowLayout {
                 Layout.fillWidth: true
@@ -624,30 +621,98 @@ Panel {
                 Layout.fillWidth: true
               }
 
-              Repeater {
+              PanelSeparator {
+                Layout.fillWidth: true
+                foreground: root.fg
+              }
+
+              ListView {
+                id: partitionList
                 model: modelData.children
+                width: parent.width
+                height: contentHeight
+                interactive: false
 
                 delegate: Item {
                   required property var modelData
-                  Layout.fillWidth: true
-                  implicitHeight: partitionRow.implicitHeight
+                  width: ListView.view.width
+                  height: partitionRow.implicitHeight
 
-                  RowLayout {
+                  Item {
                     id: partitionRow
-                    anchors.fill: parent
-                    spacing: Style.space(8)
+                    width: parent.width
+                    implicitHeight: Math.max(bulletText.implicitHeight, partitionInfo.implicitHeight, partitionActions.implicitHeight)
 
                     Text {
+                      id: bulletText
+                      anchors.left: parent.left
+                      anchors.verticalCenter: parent.verticalCenter
                       text: modelData.encrypted ? "" : "•"
                       color: modelData.encrypted ? root.fg : root.dim
                       font.family: root.fontFamily
                       font.pixelSize: Style.font.caption
-                      Layout.alignment: Qt.AlignVCenter
                     }
 
-                    ColumnLayout {
+                    Row {
+                      id: partitionActions
+                      anchors.right: parent.right
+                      anchors.verticalCenter: parent.verticalCenter
+                      spacing: Style.space(8)
+
+                      Text {
+                        visible: root.busyFor(modelData.path)
+                        text: ""
+                        color: root.fg
+                        font.family: root.fontFamily
+                        font.pixelSize: Style.font.body
+                      }
+
+                      Button {
+                        visible: (!modelData.encrypted || modelData.unlocked) && modelData.mountpoints.length > 0 && !root.busyFor(modelData.path)
+                        text: ""
+                        tooltipText: "Open " + Model.htmlEscape(modelData.mountpoints[0])
+                        foreground: root.fg
+                        fontFamily: root.fontFamily
+                        fontSize: Style.font.caption
+                        horizontalPadding: Style.spacing.controlPaddingX
+                        verticalPadding: Style.spacing.controlPaddingY
+                        onClicked: root.openMountpoint(modelData.mountpoints[0])
+                      }
+
+                      Button {
+                        visible: (!modelData.encrypted || modelData.unlocked) && !root.busyFor(modelData.path)
+                        text: modelData.mountpoints.length > 0 ? "Unmount" : "Mount"
+                        foreground: root.fg
+                        fontFamily: root.fontFamily
+                        fontSize: Style.font.caption
+                        horizontalPadding: Style.spacing.controlPaddingX
+                        verticalPadding: Style.spacing.controlPaddingY
+                        onClicked: modelData.mountpoints.length > 0
+                          ? root.unmountDevice(modelData)
+                          : root.mountDevice(modelData)
+                      }
+
+                      Button {
+                        visible: modelData.encrypted && modelData.unlocked && !root.busyFor(modelData.path)
+                        text: ""
+                        tooltipText: "Lock " + Model.htmlEscape(modelData.name)
+                        foreground: root.fg
+                        fontFamily: root.fontFamily
+                        fontSize: Style.font.caption
+                        horizontalPadding: Style.spacing.controlPaddingX
+                        verticalPadding: Style.spacing.controlPaddingY
+                        onClicked: root.lockDevice(modelData)
+                      }
+                    }
+
+                    Column {
+                      id: partitionInfo
+                      anchors.left: bulletText.right
+                      anchors.leftMargin: Style.space(8)
+                      anchors.right: partitionActions.left
+                      anchors.rightMargin: Style.space(8)
+                      anchors.verticalCenter: parent.verticalCenter
                       spacing: 1
-                      Layout.fillWidth: true
 
                       Text {
                         text: modelData.label ? modelData.label + " (" + modelData.name + ")" : modelData.name
@@ -655,6 +720,8 @@ Panel {
                         color: root.fg
                         font.family: root.fontFamily
                         font.pixelSize: Style.font.bodySmall
+                        width: parent.width
+                        elide: Text.ElideRight
                       }
 
                       Text {
@@ -663,6 +730,8 @@ Panel {
                         color: modelData.mountpoints.length > 0 ? root.dim : root.fg
                         font.family: root.fontFamily
                         font.pixelSize: Style.font.caption
+                        width: parent.width
+                        elide: Text.ElideRight
                       }
 
                       Text {
@@ -673,12 +742,13 @@ Panel {
                         font.family: root.fontFamily
                         font.pixelSize: Style.font.caption
                         wrapMode: Text.WordWrap
-                        Layout.fillWidth: true
+                        width: parent.width
                       }
 
                       RowLayout {
                         visible: modelData.encrypted && !modelData.unlocked
-                        Layout.fillWidth: true
+                        anchors.left: parent.left
+                        anchors.right: parent.right
                         spacing: Style.space(8)
 
                         TextField {
@@ -712,53 +782,6 @@ Panel {
                         }
                       }
                     }
-
-                    Text {
-                      visible: root.busyFor(modelData.path)
-                      text: ""
-                      color: root.fg
-                      font.family: root.fontFamily
-                      font.pixelSize: Style.font.body
-                      Layout.alignment: Qt.AlignVCenter
-                    }
-
-                    Button {
-                      visible: (!modelData.encrypted || modelData.unlocked) && modelData.mountpoints.length > 0 && !root.busyFor(modelData.path)
-                      text: ""
-                      tooltipText: "Open " + Model.htmlEscape(modelData.mountpoints[0])
-                      foreground: root.fg
-                      fontFamily: root.fontFamily
-                      fontSize: Style.font.caption
-                      horizontalPadding: Style.spacing.controlPaddingX
-                      verticalPadding: Style.spacing.controlPaddingY
-                      onClicked: root.openMountpoint(modelData.mountpoints[0])
-                    }
-
-                    Button {
-                      visible: (!modelData.encrypted || modelData.unlocked) && !root.busyFor(modelData.path)
-                      text: modelData.mountpoints.length > 0 ? "Unmount" : "Mount"
-                      foreground: root.fg
-                      fontFamily: root.fontFamily
-                      fontSize: Style.font.caption
-                      horizontalPadding: Style.spacing.controlPaddingX
-                      verticalPadding: Style.spacing.controlPaddingY
-                      active: true
-                      onClicked: modelData.mountpoints.length > 0
-                        ? root.unmountDevice(modelData)
-                        : root.mountDevice(modelData)
-                    }
-
-                    Button {
-                      visible: modelData.encrypted && modelData.unlocked && !root.busyFor(modelData.path)
-                      text: ""
-                      tooltipText: "Lock " + Model.htmlEscape(modelData.name)
-                      foreground: root.fg
-                      fontFamily: root.fontFamily
-                      fontSize: Style.font.caption
-                      horizontalPadding: Style.spacing.controlPaddingX
-                      verticalPadding: Style.spacing.controlPaddingY
-                      onClicked: root.lockDevice(modelData)
-                    }
                   }
 
                   Connections {
@@ -768,6 +791,12 @@ Panel {
                     }
                   }
                 }
+              }
+
+              PanelSeparator {
+                visible: modelData.children.length > 1
+                Layout.fillWidth: true
+                foreground: root.fg
               }
 
               Text {
