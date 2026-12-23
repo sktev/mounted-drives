@@ -46,12 +46,14 @@ function compactTitle(disk) {
 function kindIcon(kind) {
   if (kind === "usb") return ""        // fa-usb
   if (kind === "cdrom") return "\u{F05EE}"   // mdi-disc (cd-rom)
+  if (kind === "phone") return "\u{F011C}"   // mdi-cellphone
   return "\u{F02CA}"                         // mdi-harddisk (generic disk/nvme)
 }
 
 function kindLabel(kind) {
   if (kind === "usb") return "USB"
   if (kind === "cdrom") return "CD-ROM"
+  if (kind === "phone") return "Phone"
   return "Disk"
 }
 
@@ -62,7 +64,7 @@ function leafCaption(leaf) {
   if (leaf.encrypted && leaf.unlocked)
     return leaf.size + " · unlocked (" + (leaf.unlockedFstype || "crypto") + ") · not mounted"
   if (leaf.encrypted) return leaf.size + " · LUKS · locked"
-  return leaf.size + " · " + leaf.fstype + " · not mounted"
+  return (leaf.size ? leaf.size + " · " : "") + leaf.fstype + " · not mounted"
 }
 
 // Escape a udev-provided string for the few surfaces that still parse rich

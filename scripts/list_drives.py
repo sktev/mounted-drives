@@ -6,7 +6,7 @@ Emits one JSON object on stdout: {"drives": [...], "error": ""}.
 Each drive entry:
 {
   "name": "sda", "path": "/dev/sda", "size": "3.8G", "vendor": "Kingston", "model": "DT 101 II",
-  "kind": "usb" | "cdrom" | "disk", "removable": true, "transport": "usb",
+  "kind": "usb" | "cdrom" | "disk" | "phone", "removable": true, "transport": "usb",
   "children": [
     { "name", "path", "size", "fstype", "label", "mountpoints": [...],
       "encrypted": false, "unlocked": false }
@@ -102,6 +102,47 @@ def leaf(node):
     return base
 
 
+def phones():
+    """MTP phones known to GVfs. lsblk cannot see them: they are not disks."""
+    try:
+        from gi.repository import Gio, GLib
+    except ImportError:
+        return []
+    found = []
+    for volume in Gio.VolumeMonitor.get().get_volumes():
+        root = volume.get_activation_root()
+        if root is None or root.get_uri_scheme() != "mtp":
+            continue
+        uri = root.get_uri()
+        # volume.get_mount() stays None here: it needs a running main loop.
+        try:
+            root.find_enclosing_mount(None)
+            mounted = True
+        except GLib.Error:
+            mounted = False
+        found.append({
+            "name": volume.get_name(),
+            "path": uri,
+            "size": "",
+            "vendor": "",
+            "model": volume.get_name(),
+            "kind": "phone",
+            "removable": True,
+            "transport": "usb",
+            "children": [{
+                "name": volume.get_name(),
+                "path": uri,
+                "size": "",
+                "fstype": "MTP",
+                "label": "",
+                "encrypted": False,
+                "unlocked": False,
+                "mountpoints": [root.get_path() or uri] if mounted else [],
+            }],
+        })
+    return found
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--include-internal", action="store_true")
@@ -151,6 +192,7 @@ def main():
             "children": children_of(d),
         })
 
+    drives.extend(phones())
     drives.sort(key=lambda x: (x["kind"] != "usb", x["name"]))
     print(json.dumps({"drives": drives}))
 

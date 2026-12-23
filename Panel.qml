@@ -23,16 +23,18 @@ Panel {
 
   readonly property int mountedCount: Model.mountedCount(root.drives)
   readonly property bool includeInternal: root.setting("includeInternal", false) === true
-  // Bar icon reflects what is connected; usb > cdrom > disk.
+  // Bar icon reflects what is connected; usb > cdrom > phone > disk.
   readonly property string barIcon: {
-    var hasUsb = false, hasCd = false
+    var hasUsb = false, hasCd = false, hasPhone = false
     for (var i = 0; i < root.drives.length; i++) {
       var k = root.drives[i].kind
       if (k === "usb") hasUsb = true
       else if (k === "cdrom") hasCd = true
+      else if (k === "phone") hasPhone = true
     }
     if (hasUsb) return Model.kindIcon("usb")
     if (hasCd) return Model.kindIcon("cdrom")
+    if (hasPhone) return Model.kindIcon("phone")
     return Model.kindIcon("disk")
   }
   readonly property color fg: root.bar ? root.bar.barForeground : Color.foreground
@@ -104,8 +106,25 @@ Panel {
     if (leaf.encrypted && leaf.unlocked && leaf.mapperPath) return leaf.mapperPath
     return leaf.path
   }
-  function mountDevice(leaf) { runAction(leaf.path, "mount", ["udisksctl", "mount", "-b", fsPath(leaf)]) }
-  function unmountDevice(leaf) { runAction(leaf.path, "unmount", ["udisksctl", "unmount", "-b", fsPath(leaf)]) }
+  function isPhone(leaf) { return leaf.path.indexOf("mtp://") === 0 }
+  // A locked phone mounts "successfully" but empty, so check for storage.
+  // The URI holds the phone's own USB strings: always shell-quote it.
+  function mountPhone(leaf) {
+    var uri = Util.shellQuote(leaf.path)
+    runScript(leaf.path, "mount", "gio mount " + uri + " || exit 1"
+      + "; for i in 1 2 3 4 5; do gio list " + uri + " | grep -q . && exit 0; sleep 1; done"
+      + "; gio mount -u " + uri
+      + "; echo 'Unlock the phone, allow file transfer, then mount again.' >&2; exit 1")
+  }
+  function mountDevice(leaf) {
+    if (isPhone(leaf)) mountPhone(leaf)
+    else runAction(leaf.path, "mount", ["udisksctl", "mount", "-b", fsPath(leaf)])
+  }
+  function unmountDevice(leaf) {
+    runAction(leaf.path, "unmount", isPhone(leaf)
+      ? ["gio", "mount", "-u", leaf.path]
+      : ["udisksctl", "unmount", "-b", fsPath(leaf)])
+  }
 
   // Unlock a LUKS partition. udisksctl only reads the key from a real file
   // (no stdin, no tty here), so the passphrase is staged as a 0600 file in
@@ -241,12 +260,12 @@ Panel {
     command: []
   }
 
-  // Hotplug: kernel block events drive the refresh (the way Nautilus does
+  // Hotplug: kernel block (drives) and usb (phones) events drive the refresh (the way Nautilus does
   // via udev), so a newly inserted drive appears almost instantly. The
   // debounce coalesces the burst of events a single insert produces.
   Process {
     id: udevProc
-    command: ["udevadm", "monitor", "--kernel", "--subsystem-match=block", "--property"]
+    command: ["udevadm", "monitor", "--kernel", "--subsystem-match=block", "--subsystem-match=usb", "--property"]
     running: true
     stdout: StdioCollector {
       onDataChanged: udevDebounce.restart()
@@ -421,6 +440,8 @@ Panel {
                   color: compactRow.child.mountpoints.length > 0 ? root.dim : root.fg
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.caption
+                  elide: Text.ElideMiddle
+                  Layout.fillWidth: true
                 }
 
                 Text {
