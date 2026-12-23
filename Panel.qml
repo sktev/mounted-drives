@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
 
@@ -35,7 +36,7 @@ Panel {
     if (hasCd) return Model.kindIcon("cdrom")
     return Model.kindIcon("disk")
   }
-  readonly property color fg: root.bar ? root.bar.barForeground : Color.foreground
+  readonly property color fg: root.bar ? root.bar.barForeground : Commons.Color.foreground
   readonly property color dim: Qt.darker(fg, 1.45)
   readonly property color err: "#f87171"
   readonly property string fontFamily: root.bar ? root.bar.fontFamily : "JetBrainsMono Nerd Font"
@@ -348,7 +349,7 @@ Panel {
           ToggleSwitch {
             checked: root.includeInternal
             foreground: root.fg
-            accent: Color.accent
+            accent: Commons.Color.accent
             Layout.alignment: Qt.AlignVCenter
             onToggled: root.setIncludeInternal(!checked)
           }
