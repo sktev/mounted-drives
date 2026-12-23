@@ -1,8 +1,8 @@
 # Mounted Drives
 
-Omarchy shell bar widget: shows connected external drives (USB, CD-ROM, hotplug, and optionally secondary internal NVMe/SATA disks) and lets you mount, unmount, eject, and open them from the bar.
+Omarchy shell bar widget: shows connected external drives (USB, CD-ROM, hotplug, MTP phones, and optionally secondary internal NVMe/SATA disks) and lets you mount, unmount, eject, and open them from the bar.
 
-The icon is hidden unless at least one eligible drive is connected (`alwaysShow: false`). The bar icon reflects what is connected: USB → usb, optical → disc, anything else → harddisk.
+The icon is hidden unless at least one eligible drive is connected (`alwaysShow: false`). The bar icon reflects what is connected: USB → usb, optical → disc, phone → cellphone, anything else → harddisk.
 
 ## Usage
 
@@ -10,6 +10,7 @@ The icon is hidden unless at least one eligible drive is connected (`alwaysShow:
 - Middle-click: refresh the drive list
 - Popup: Mount / Unmount per partition, folder button opens the mountpoint, eject button (⏏) safely removes the whole disk
 - LUKS partitions: locked rows show a passphrase field — Unlock opens the container and mounts it (Enter submits); unlocked rows get the normal mount/open actions plus a lock button () to close the container. Ejecting a disk with an open container unmounts and closes it first.
+- Phones (MTP): Mount / Unmount and open, like a partition. Mounting asks you to unlock the phone and allow file transfer if it exposes no storage.
 - Popup toggle "Show internal drives": include internal non-system disks (secondary NVMe/SATA). Off by default, persisted in `shell.json`.
 - Keys: `r` refresh, `esc` close
 
@@ -24,8 +25,9 @@ The icon is hidden unless at least one eligible drive is connected (`alwaysShow:
 ## How it works
 
 - `scripts/list_drives.py` runs `lsblk -J` and filters to eligible disks, excluding the root disk, loop/zram/dm-* devices. It emits one JSON object per poll.
+- MTP phones are not block devices, so `lsblk` cannot see them. They come from GVfs instead (needs `gvfs-mtp` and `python-gobject`; without them phones are simply not listed) and are mounted with `gio mount`.
 - Mounting/unmounting/ejecting runs `udisksctl` (no sudo needed for the active session). Errors are shown in the popup row.
-- Hotplug detection is event-driven: `udevadm monitor` watches kernel block events and refreshes within ~0.5s of a drive appearing/disappearing (the same mechanism Nautilus uses). The timer poll is only a fallback, and the widget still fast-polls (2s) while the popup is open.
+- Hotplug detection is event-driven: `udevadm monitor` watches kernel block and usb events and refreshes within ~0.5s of a drive appearing/disappearing (the same mechanism Nautilus uses). The timer poll is only a fallback, and the widget still fast-polls (2s) while the popup is open.
 
 ## LUKS support
 
